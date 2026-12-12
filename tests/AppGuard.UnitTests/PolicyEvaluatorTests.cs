@@ -11,6 +11,13 @@ public sealed class PolicyEvaluatorTests
         ["office"], [], TimeSpan.FromSeconds(30), ShutdownMode.Disabled);
 
     private static readonly NetworkObservation Observation = new(3, Now.AddSeconds(-1), "office", EvidenceStatus.Verified);
+    private static readonly Guid FirstVpnAdapter = new("5c380e03-6670-42ec-95a7-296a78939e05");
+    private static readonly Guid SecondVpnAdapter = new("3edf40fe-11d7-4a25-ad6d-f970ea445a6b");
+    private static readonly ProtectionPolicy CountryPolicy = Policy with
+    {
+        BlockedDirectCountryCode = "IN",
+        TrustedVpnAdapterIds = [FirstVpnAdapter, SecondVpnAdapter]
+    };
 
     private static readonly AdministrativeAuthorization Authorization = new(
         Policy.ApplicationId, Policy.Revision, Observation.Generation, "office", Now.AddMinutes(-1), Now.AddMinutes(1));
@@ -57,6 +64,70 @@ public sealed class PolicyEvaluatorTests
     {
         AssertRestricted(Policy with { DeniedNetworks = ["office"] }, Context, DecisionReason.DeniedNetwork);
         AssertRestricted(Policy with { AllowedNetworks = ["other"] }, Context, DecisionReason.NetworkNotAllowed);
+    }
+
+    [Theory]
+    [InlineData(OutboundRoute.Direct, "IN", DecisionReason.DeniedCountry)]
+    [InlineData(OutboundRoute.Direct, "AF", DecisionReason.ConditionsSatisfied)]
+    [InlineData(OutboundRoute.Direct, null, DecisionReason.UnverifiedEgress)]
+    [InlineData(OutboundRoute.Direct, "XX", DecisionReason.UnverifiedEgress)]
+    [InlineData(OutboundRoute.Direct, "ZZ", DecisionReason.UnverifiedEgress)]
+    [InlineData(OutboundRoute.Unknown, "AF", DecisionReason.UnverifiedEgress)]
+    [InlineData(OutboundRoute.VpnTunnel, "IN", DecisionReason.ConditionsSatisfied)]
+    [InlineData(OutboundRoute.VpnTunnel, null, DecisionReason.ConditionsSatisfied)]
+    public void CountryGateRestrictsDirectEgressAndAcceptsAVerifiedTunnel(
+        OutboundRoute route, string? countryCode, DecisionReason expected)
+    {
+        var observation = Observation with
+        {
+            Route = route,
+            EgressCountryCode = countryCode,
+            VpnAdapterId = route == OutboundRoute.VpnTunnel ? FirstVpnAdapter : null
+        };
+        var decision = PolicyEvaluator.Evaluate(CountryPolicy, Context with { Network = observation });
+
+        Assert.Equal(expected, decision.Reason);
+        Assert.Equal(expected == DecisionReason.ConditionsSatisfied, decision.RequestsNetworkAuthorization);
+    }
+
+    [Fact]
+    public void MultipleManuallySelectedAdaptersCanQualifyButUnknownAdaptersCannot()
+    {
+        var tunnel = Observation with { Route = OutboundRoute.VpnTunnel };
+        var context = Context with { Network = tunnel };
+
+        foreach (var adapter in CountryPolicy.TrustedVpnAdapterIds)
+        {
+            var observed = context with { Network = tunnel with { VpnAdapterId = adapter } };
+            Assert.True(PolicyEvaluator.Evaluate(CountryPolicy, observed).RequestsNetworkAuthorization);
+            AssertRestricted(CountryPolicy with { TrustedVpnAdapterIds = [] }, observed, DecisionReason.VpnAdapterNotApproved);
+        }
+
+        AssertRestricted(CountryPolicy, context, DecisionReason.UnverifiedEgress);
+        AssertRestricted(CountryPolicy, context with { Network = tunnel with { VpnAdapterId = Guid.Empty } },
+            DecisionReason.VpnAdapterNotApproved);
+        var unapprovedAdapter = new Guid("03c40301-750a-4c11-b4cb-e123d3f93ddd");
+        AssertRestricted(CountryPolicy, context with { Network = tunnel with { VpnAdapterId = unapprovedAdapter } },
+            DecisionReason.VpnAdapterNotApproved);
+        AssertRestricted(CountryPolicy, context with
+        {
+            Network = tunnel with { Route = OutboundRoute.Direct, EgressCountryCode = "IN", VpnAdapterId = SecondVpnAdapter }
+        }, DecisionReason.DeniedCountry);
+    }
+
+    [Fact]
+    public void VpnEvidenceMustBeCurrentAndStillRequiresAnAuthorizedNetwork()
+    {
+        var policy = CountryPolicy;
+        var tunnel = Observation with { Route = OutboundRoute.VpnTunnel, VpnAdapterId = FirstVpnAdapter };
+        var context = Context with { Network = tunnel };
+
+        AssertRestricted(policy, context with { Network = tunnel with { Status = EvidenceStatus.Unknown } },
+            DecisionReason.UnverifiedNetwork);
+        AssertRestricted(policy, context with { NetworkGeneration = tunnel.Generation + 1 }, DecisionReason.StaleNetwork);
+        AssertRestricted(policy, context with { Authorization = null }, DecisionReason.MissingOrInvalidAuthorization);
+        AssertRestricted(policy with { DeniedNetworks = ["office"] }, context, DecisionReason.DeniedNetwork);
+        AssertRestricted(policy with { BlockedDirectCountryCode = "India" }, context, DecisionReason.MissingOrInvalidPolicy);
     }
 
     [Fact]

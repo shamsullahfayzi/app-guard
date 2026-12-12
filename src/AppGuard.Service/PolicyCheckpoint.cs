@@ -46,6 +46,10 @@ internal sealed class PolicyCheckpoint(string directory, ProtectionPolicy baseli
     {
         if (Load() != current || next.Revision != current.Revision + 1 || next.ApplicationId != baseline.ApplicationId)
             throw new InvalidDataException("The checkpoint revision or application changed.");
+        if (next.BlockedDirectCountryCode != baseline.BlockedDirectCountryCode ||
+            next.TrustedVpnAdapterIds.IsDefault ||
+            !next.TrustedVpnAdapterIds.AsSpan().SequenceEqual(baseline.TrustedVpnAdapterIds.AsSpan()))
+            throw new InvalidDataException("The lab checkpoint cannot commit country policy changes.");
         Write(next, replace: true);
     }
 

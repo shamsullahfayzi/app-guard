@@ -8,6 +8,14 @@ try
     if (args is ["installed-preview-user-check", var sid, var outputDirectory, "connected" or "decoy"])
         return InstalledPreviewUserCheck.Run(sid, outputDirectory, args[3] == "decoy");
 
+    if (args is ["tunnel-route-lab", var routeFixture, .. var adapterIds] && Console.IsInputRedirected)
+    {
+        using var permits = new WfpRestrictionStore().OpenTunnelPermitLab(routeFixture, Array.ConvertAll(adapterIds, Guid.Parse));
+        Console.WriteLine("Verified current-session tunnel permits. Direct egress remains restricted.");
+        await Task.WhenAny(Task.Run(Console.ReadLine), Task.Delay(TimeSpan.FromMinutes(5)));
+        return 0;
+    }
+
     if (args is ["watchdog-child"] && Console.IsInputRedirected && Console.IsOutputRedirected)
     {
         var peer = new IPEndPoint(IPAddress.Parse("192.0.2.20"), 52000);

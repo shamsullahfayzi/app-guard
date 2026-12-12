@@ -13,6 +13,9 @@ public static class PolicyEvaluator
         !policy.DeniedNetworks.IsDefault &&
         !policy.AllowedNetworks.Any(string.IsNullOrWhiteSpace) &&
         !policy.DeniedNetworks.Any(string.IsNullOrWhiteSpace) &&
+        (policy.BlockedDirectCountryCode is null || IsCountryCode(policy.BlockedDirectCountryCode)) &&
+        !policy.TrustedVpnAdapterIds.IsDefault &&
+        !policy.TrustedVpnAdapterIds.Contains(Guid.Empty) &&
         policy.EvidenceLifetime > TimeSpan.Zero &&
         policy.EvidenceLifetime <= MaxEvidenceLifetime &&
         Enum.IsDefined(policy.Shutdown);
@@ -55,6 +58,12 @@ public static class PolicyEvaluator
             return Restrict(DecisionReason.DeniedNetwork);
         }
 
+        if (policy.BlockedDirectCountryCode is { } blockedCountry &&
+            EvaluateEgress(policy, network, blockedCountry) is { } egressDenial)
+        {
+            return Restrict(egressDenial);
+        }
+
         if (!policy.AllowedNetworks.Contains(network.NetworkId, StringComparer.Ordinal))
         {
             return Restrict(DecisionReason.NetworkNotAllowed);
@@ -76,6 +85,21 @@ public static class PolicyEvaluator
     }
 
     private static PolicyDecision Restrict(DecisionReason reason) => new(ProtectionState.Restricted, reason);
+
+    private static DecisionReason? EvaluateEgress(ProtectionPolicy policy, NetworkObservation network, string blockedCountry) =>
+        network.Route switch
+        {
+            OutboundRoute.Direct when string.Equals(network.EgressCountryCode, blockedCountry, StringComparison.Ordinal) =>
+                DecisionReason.DeniedCountry,
+            OutboundRoute.Direct when IsCountryCode(network.EgressCountryCode) => null,
+            OutboundRoute.VpnTunnel when network.VpnAdapterId is { } adapterId =>
+                policy.TrustedVpnAdapterIds.Contains(adapterId) ? null : DecisionReason.VpnAdapterNotApproved,
+            _ => DecisionReason.UnverifiedEgress
+        };
+
+    private static bool IsCountryCode(string? code) =>
+        code is { Length: 2 } && char.IsAsciiLetterUpper(code[0]) && char.IsAsciiLetterUpper(code[1]) &&
+        code is not ("XX" or "ZZ");
 
     private static ProtectionState MapUnavailableState(ServicePhase phase) => phase switch
     {

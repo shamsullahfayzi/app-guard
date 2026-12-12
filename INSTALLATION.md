@@ -1,12 +1,12 @@
 # Installation
 
-## Host Blocker Preview installer
+## AppGuard 0.16.1 Windows x64 preview
 
-On Windows x64, install the Microsoft .NET 10 x64 Desktop Runtime and PowerShell 7 in Program Files. Install `AppGuard-Host-Blocker-Preview-x64.msi` and open **AppGuard Host Blocker Preview** from Start. With the target apps closed, choose **Add executables**, review their full paths, then choose **Block outbound** and approve the Windows prompt. The picker verifies that the rules are present in effective Windows Firewall policy.
+Install the Microsoft .NET 10 x64 Desktop Runtime, run the MSI, and open **AppGuard Host Blocker Preview** from Start. With the target apps closed, choose **Add executables**, select the country rule and any approved VPN adapters, and choose **Apply protection**. Approve the Windows prompt and wait for verified blocks before opening the apps. [Download and usage guide](README.md)
 
-The MSI installs the desktop and the firewall helper. Applied firewall rules persist through uninstall. To disable an applied rule, open `wf.msc` and confirm the exact executable path under **Outbound Rules** before disabling its **Host outbound block** entry. This unsigned preview has no production sign-off.
+The MSI installs the desktop and the automatic background service. To remove country and VPN rules, use **Clear AppGuard rules for listed apps** before uninstalling. Follow the manual Windows Firewall instructions below for separate **Host outbound block** entries.
 
-After restoring the SDK dependencies and the pinned WiX tool described below, build it with `./scripts/build-host-blocker-installer.ps1`. The output is under `artifacts/host-blocker`.
+After restoring the SDK dependencies and pinned WiX tool described below, build the country and VPN preview with `./scripts/build-host-blocker-installer.ps1 -CountryVpnCandidate`. The MSI is under `artifacts/country-allow-candidate`.
 
 ## Block executables on a Windows host before launch
 

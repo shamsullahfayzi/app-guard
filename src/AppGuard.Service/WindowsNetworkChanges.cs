@@ -24,20 +24,26 @@ internal sealed partial class WindowsNetworkChanges : IDisposable
     private nint _addressRegistration;
     private nint _powerRegistration;
 
-    public WindowsNetworkChanges(NetworkEvidence evidence)
+    public WindowsNetworkChanges(NetworkEvidence evidence, Action? invalidate = null)
     {
-        _route = (_, _, _) => evidence.Invalidate(NetworkChange.Route);
-        _address = (_, _, _) => evidence.Invalidate(NetworkChange.Address);
+        void Changed(NetworkChange change)
+        {
+            evidence.Invalidate(change);
+            invalidate?.Invoke();
+        }
+
+        _route = (_, _, _) => Changed(NetworkChange.Route);
+        _address = (_, _, _) => Changed(NetworkChange.Address);
         _power = (_, type, _) =>
         {
             const uint suspend = 4, resumeSuspend = 7, resumeAutomatic = 18;
             if (type == suspend)
             {
-                evidence.Invalidate(NetworkChange.PowerSuspend);
+                Changed(NetworkChange.PowerSuspend);
             }
             else if (type is resumeSuspend or resumeAutomatic)
             {
-                evidence.Invalidate(NetworkChange.PowerResume);
+                Changed(NetworkChange.PowerResume);
             }
             return 0;
         };

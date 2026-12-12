@@ -5,6 +5,23 @@ using AppGuard.Network;
 using AppGuard.Processes;
 using AppGuard.Service;
 
+if (args is ["--host-country-service"])
+{
+    HostCountryInstallation.Run();
+    return 0;
+}
+
+if (args is ["--configure-host-country", var configuration])
+{
+    return await HostCountryInstallation.ConfigureAsync(configuration);
+}
+
+if (args is ["--host-country-policy", var payload, var statusPipe, var desktopId] &&
+    int.TryParse(desktopId, out int parentId))
+{
+    return await HostCountryWorker.RunAsync(payload, statusPipe, parentId);
+}
+
 if (args is ["--installed-preview-service"])
 {
     InstalledPreview.Run();

@@ -1,6 +1,6 @@
 # Release readiness
 
-Phase 14 verification is deferred at the owner's request. The Windows Firewall Host Blocker is distributed as a preview. The production release remains blocked on the open critical gates and independent sign-off.
+The 0.16.1 Windows x64 preview includes per-executable country and VPN rules and an automatic background service. The isolated Windows 11 run verified new TCP connections and service startup after reboot. The production release remains gated on the open critical checks and independent sign-off. [Test results](TEST_RESULTS.md)
 
 **Phase 14 remains open.** The installed checkpoint fix passed on the 0.13.2 MSI. The disposable VM also confirmed that all four AppGuard fixture filter keys were absent after ownership-checked removal, with both foreign filters preserved. The packaged standard-user MSI audit remains unverified. The latest archived attempt recorded a checker startup failure and verified cleanup. Native same-boot BFE outage and the remaining production P0 and P1 gates still need supported evidence and independent sign-off. [Phase 14 audit](docs/security/PHASE_14_AUDIT.md) · [Latest archived standard-user attempt](artifacts/phase13/AppGuard-Lifecycle-dfdf114dd063478caad6acdfccad826c/results.txt)
 

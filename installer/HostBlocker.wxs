@@ -1,7 +1,7 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="AppGuard Host Blocker Preview" Manufacturer="AppGuard" Version="0.14.1"
+  <Package Name="AppGuard Host Blocker Preview" Manufacturer="AppGuard" Version="$(HostBlockerVersion)"
            UpgradeCode="C4B4C3F5-69A3-46D9-B8D4-2586D5AE43D7" Scope="perMachine">
-    <MajorUpgrade DowngradeErrorMessage="A newer AppGuard Host Blocker Preview is already installed." />
+    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer AppGuard Host Blocker Preview is already installed." />
     <MediaTemplate EmbedCab="yes" />
     <Icon Id="AppGuardDesktop.exe" SourceFile="$(DesktopSource)\AppGuard.Desktop.exe" />
     <StandardDirectory Id="ProgramMenuFolder" />
@@ -16,9 +16,30 @@
         <Component Id="FirewallHelper">
           <File Id="HostBlockerScript" Source="$(FirewallSource)" KeyPath="yes" />
         </Component>
+        <?ifdef CountryWorkerSource ?>
+          <Directory Id="HostCountryWorkerFolder" Name="Worker">
+            <Component Id="HostCountryWorkerExecutable">
+              <File Source="$(CountryWorkerSource)\AppGuard.Service.exe" KeyPath="yes" />
+              <ServiceInstall Name="AppGuardHostPolicy" DisplayName="AppGuard Background Protection"
+                              Description="Applies AppGuard country and VPN policy." Type="ownProcess" Start="auto"
+                              ErrorControl="normal" Arguments="--host-country-service">
+                <ServiceDependency Id="BFE" />
+              </ServiceInstall>
+              <ServiceControl Name="AppGuardHostPolicy" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
+            </Component>
+            <Component Id="HostCountryPolicyRegistry">
+              <RegistryValue Root="HKLM" Key="SOFTWARE\AppGuard\HostPolicy" Name="Installed"
+                             Type="integer" Value="1" KeyPath="yes" />
+            </Component>
+          </Directory>
+        <?endif?>
       </Directory>
     </StandardDirectory>
     <Files Directory="HostBlockerFolder" Include="$(DesktopSource)\*.dll" />
     <Files Directory="HostBlockerFolder" Include="$(DesktopSource)\*.json" />
+    <?ifdef CountryWorkerSource ?>
+      <Files Directory="HostCountryWorkerFolder" Include="$(CountryWorkerSource)\*.dll" />
+      <Files Directory="HostCountryWorkerFolder" Include="$(CountryWorkerSource)\*.json" />
+    <?endif?>
   </Package>
 </Wix>

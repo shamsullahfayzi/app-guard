@@ -3,18 +3,20 @@ using static AppGuard.Network.WfpNative;
 
 namespace AppGuard.Network;
 
-/// <summary>Manages persistent, path-specific WFP blocks for the restricted-mode Windows lab.</summary>
-public sealed unsafe class WfpRestrictionStore
+/// <summary>Manages persistent, path-specific WFP blocks for AppGuard policies.</summary>
+public sealed unsafe partial class WfpRestrictionStore
 {
     private const uint BootTime = 2;
-    private const string DisplayName = "AppGuard restricted application lab";
+    private string DisplayName => _hostPolicy ? "AppGuard country and VPN policy" : "AppGuard restricted application lab";
     private const ushort SublayerWeight = 0x8001;
     private const ushort LegacySublayerWeight = 0x8000;
     private const ushort WorkstationPowerLabWeight = 0x8004;
+    private const ushort HostPolicySublayerWeight = 0x8100;
     public const string WorkstationPowerFixture = @"C:\Program Files\AppGuard-PowerLab\Enrolled\AppGuard.WfpLab.exe";
     private readonly bool _workstationPowerLab;
-    private static readonly Guid ProviderKey = new("784a521e-306f-446a-a47f-7bd1e1bf43a9");
-    private static readonly Guid SublayerKey = new("9edaf298-382f-47c9-a6ad-e870489f8d8c");
+    private readonly bool _hostPolicy;
+    private Guid ProviderKey => _hostPolicy ? new("1dc962b5-82bc-48ec-921e-74324bcd891f") : new("784a521e-306f-446a-a47f-7bd1e1bf43a9");
+    private Guid SublayerKey => _hostPolicy ? new("ba944946-f380-4b9a-a8dd-400af26c8e3b") : new("9edaf298-382f-47c9-a6ad-e870489f8d8c");
     private static readonly Guid AppIdConditionKey = new("d78e1e87-8644-4ea5-9437-d809ecefc971");
     private readonly Guid[] _layers =
     [
@@ -24,17 +26,21 @@ public sealed unsafe class WfpRestrictionStore
         new("a3b42c97-9f04-4672-b87e-cee9c483257f"), // ALE receive/accept, IPv6
     ];
 
-    private static ReadOnlySpan<byte> OwnershipMarker => "AppGuard.RestrictedLab.v1"u8;
+    private ReadOnlySpan<byte> OwnershipMarker => _hostPolicy ? "AppGuard.HostCountry.v1"u8 : "AppGuard.RestrictedLab.v1"u8;
+    private ReadOnlySpan<Guid> RestrictionLayers => _hostPolicy ? _layers.AsSpan(0, 2) : _layers;
 
     public WfpRestrictionStore() : this(false) { }
 
-    private WfpRestrictionStore(bool workstationPowerLab)
+    private WfpRestrictionStore(bool workstationPowerLab, bool hostPolicy = false)
     {
         _workstationPowerLab = workstationPowerLab;
+        _hostPolicy = hostPolicy;
         VerifyLayout();
     }
 
     public static WfpRestrictionStore ForWorkstationPowerLab() => new(true);
+
+    public static WfpRestrictionStore ForHostCountryPolicy() => new(false, hostPolicy: true);
 
     public void ApplyRestriction(string executablePath)
     {
@@ -52,7 +58,7 @@ public sealed unsafe class WfpRestrictionStore
                 AddSublayer(engine);
             }
 
-            foreach (Guid layer in _layers)
+            foreach (Guid layer in RestrictionLayers)
             {
                 Guid key = GetFilterKey(layer, appId);
                 if (!HasFilter(engine, key, layer, appId))
@@ -63,7 +69,7 @@ public sealed unsafe class WfpRestrictionStore
 
             if (!HasCompleteRestriction(engine, appId))
             {
-                throw new InvalidOperationException("The staged AppGuard restriction is incomplete. The transaction was not committed.");
+                throw new WfpReadbackException("The staged AppGuard restriction is incomplete. The transaction was not committed.");
             }
 
             transaction.Commit();
@@ -71,7 +77,7 @@ public sealed unsafe class WfpRestrictionStore
 
         if (!VerifyInstalled(appId))
         {
-            throw new InvalidOperationException("WFP did not return the complete committed AppGuard restriction.");
+            throw new WfpReadbackException("WFP did not return the complete committed AppGuard restriction.");
         }
     }
 
@@ -84,7 +90,7 @@ public sealed unsafe class WfpRestrictionStore
         byte[] appId = GetApplicationId(executablePath);
         using var transaction = new Transaction(readOnly: true);
         var keys = new List<(Guid, bool)>(_layers.Length);
-        foreach (Guid layer in _layers)
+        foreach (Guid layer in RestrictionLayers)
         {
             Guid key = GetFilterKey(layer, appId);
             keys.Add((key, HasFilter(transaction.Engine, key, layer, appId, forRemoval: true)));
@@ -98,7 +104,7 @@ public sealed unsafe class WfpRestrictionStore
     {
         byte[] appId = GetApplicationId(executablePath);
         var results = new List<(Guid, uint)>(_layers.Length);
-        foreach (Guid layer in _layers)
+        foreach (Guid layer in RestrictionLayers)
         {
             using var transaction = new Transaction(readOnly: false);
             if (!HasCompleteRestriction(transaction.Engine, appId))
@@ -124,7 +130,7 @@ public sealed unsafe class WfpRestrictionStore
         if (!HasProvider(transaction.Engine) || !HasSublayer(transaction.Engine) ||
             (installed && !HasCompleteRestriction(transaction.Engine, appId)))
             throw new InvalidOperationException("The owned fixture containers must be verified.");
-        foreach (Guid layer in _layers)
+        foreach (Guid layer in RestrictionLayers)
         {
             Guid key = GetFilterKey(layer, appId, boot: true);
             bool exists = HasFilter(transaction.Engine, key, layer, appId, boot: true);
@@ -145,7 +151,7 @@ public sealed unsafe class WfpRestrictionStore
         using var transaction = new Transaction(readOnly: false);
         nint engine = transaction.Engine;
         bool containersExist = HasProvider(engine, allowDisabled: true) & HasSublayer(engine);
-        foreach (Guid layer in _layers)
+        foreach (Guid layer in RestrictionLayers)
         {
             Guid key = GetFilterKey(layer, appId);
             if (HasFilter(engine, key, layer, appId, forRemoval: true))
@@ -174,7 +180,7 @@ public sealed unsafe class WfpRestrictionStore
     private bool HasCompleteRestriction(nint engine, byte[] appId)
     {
         bool installed = HasProvider(engine) & HasSublayer(engine);
-        foreach (Guid layer in _layers)
+        foreach (Guid layer in RestrictionLayers)
         {
             installed &= HasFilter(engine, GetFilterKey(layer, appId), layer, appId);
         }
@@ -206,7 +212,7 @@ public sealed unsafe class WfpRestrictionStore
         {
             if (blob is null || blob->Data is null || blob->Size is 0 or > 131_072)
             {
-                throw new InvalidOperationException("WFP returned an invalid application identifier.");
+                throw new WfpReadbackException("WFP returned an invalid application identifier.");
             }
 
             return new ReadOnlySpan<byte>(blob->Data, (int)blob->Size).ToArray();
@@ -217,7 +223,7 @@ public sealed unsafe class WfpRestrictionStore
         }
     }
 
-    private static Guid GetFilterKey(Guid layer, ReadOnlySpan<byte> appId, bool boot = false)
+    private Guid GetFilterKey(Guid layer, ReadOnlySpan<byte> appId, bool boot = false)
     {
         ReadOnlySpan<byte> marker = boot ? "AppGuard.RestrictedLab.Boot.v1"u8 : OwnershipMarker;
         byte[] input = new byte[marker.Length + 16 + appId.Length];
@@ -232,7 +238,7 @@ public sealed unsafe class WfpRestrictionStore
         return new Guid(hash[..16], bigEndian: true);
     }
 
-    private static bool HasProvider(nint engine, bool allowDisabled = false)
+    private bool HasProvider(nint engine, bool allowDisabled = false)
     {
         uint result = FwpmProviderGetByKey0(engine, ProviderKey, out Provider* provider);
         if (result == ProviderNotFound)
@@ -247,7 +253,7 @@ public sealed unsafe class WfpRestrictionStore
                 !MatchesFlags(provider->Flags, allowDisabled ? ProviderDisabled : 0) ||
                 provider->ServiceName is not null || !MatchesBlob(provider->Data, OwnershipMarker))
             {
-                throw new InvalidOperationException("The WFP provider conflicts with the AppGuard lab configuration.");
+                throw new WfpReadbackException("The WFP provider failed its key, flags, service name, or ownership check.");
             }
 
             return true;
@@ -271,7 +277,7 @@ public sealed unsafe class WfpRestrictionStore
         {
             if (sublayer is null)
             {
-                throw new InvalidOperationException("WFP returned a null AppGuard sublayer.");
+                throw new WfpReadbackException("WFP returned a null AppGuard sublayer.");
             }
 
             bool keyMatches = sublayer->Key == SublayerKey;
@@ -279,12 +285,13 @@ public sealed unsafe class WfpRestrictionStore
             bool markerMatches = MatchesBlob(sublayer->Data, OwnershipMarker);
             // The isolated Windows lab returned 0x8001 for an owned sublayer requested at 0x8000.
             bool weightMatches = sublayer->Weight is SublayerWeight or LegacySublayerWeight ||
+                (_hostPolicy && sublayer->Weight == HostPolicySublayerWeight) ||
                 (_workstationPowerLab && sublayer->Weight == WorkstationPowerLabWeight);
             if (!keyMatches || sublayer->Flags != Persistent || !providerMatches ||
                 !weightMatches || !markerMatches)
             {
-                throw new InvalidOperationException(FormattableString.Invariant(
-                    $"The WFP sublayer conflicts with the AppGuard lab configuration. Key match: {keyMatches}. Flags: 0x{sublayer->Flags:X8}, expected 0x{Persistent:X8}. Provider match: {providerMatches}. Weight: 0x{sublayer->Weight:X4}, accepted: {weightMatches}. Ownership marker match: {markerMatches}."));
+                throw new WfpReadbackException(FormattableString.Invariant(
+                    $"WFP sublayer check failed. Key match: {keyMatches}. Flags: 0x{sublayer->Flags:X8}. Provider match: {providerMatches}. Weight: 0x{sublayer->Weight:X4}, accepted: {weightMatches}. Ownership marker match: {markerMatches}."));
             }
 
             return true;
@@ -295,7 +302,7 @@ public sealed unsafe class WfpRestrictionStore
         }
     }
 
-    private static bool HasFilter(nint engine, Guid key, Guid layer, byte[] appId, bool forRemoval = false, bool boot = false)
+    private bool HasFilter(nint engine, Guid key, Guid layer, byte[] appId, bool forRemoval = false, bool boot = false)
     {
         uint result = FwpmFilterGetByKey0(engine, key, out Filter* filter);
         if (result == FilterNotFound)
@@ -308,7 +315,7 @@ public sealed unsafe class WfpRestrictionStore
         {
             if (filter is null)
             {
-                throw new InvalidOperationException($"WFP returned a null filter for {key}.");
+                throw new WfpReadbackException("WFP returned a null AppGuard filter.");
             }
 
             bool keyMatches = filter->Key == key;
@@ -332,8 +339,8 @@ public sealed unsafe class WfpRestrictionStore
             // runtime metadata can prevent reporting protection without changing ownership.
             if (!ownedBlock || (!forRemoval && !expectedConfiguration))
             {
-                throw new InvalidOperationException(FormattableString.Invariant(
-                    $"WFP filter {key} conflicts with the expected AppGuard restriction. Key match: {keyMatches}. Layer match: {layerMatches}. Sublayer match: {sublayerMatches}. Provider match: {providerMatches}. Ownership marker match: {markerMatches}. Application condition match: {conditionMatches}. Flags: 0x{filter->Flags:X8}. Action: 0x{filter->Action.Type:X8}. Weight type: {filter->Weight.Type}. Raw context: 0x{filter->Context.Raw:X16}."));
+                throw new WfpReadbackException(FormattableString.Invariant(
+                    $"WFP filter check failed. Key match: {keyMatches}. Layer match: {layerMatches}. Sublayer match: {sublayerMatches}. Provider match: {providerMatches}. Ownership marker match: {markerMatches}. Application condition match: {conditionMatches}. Flags: 0x{filter->Flags:X8}. Action: 0x{filter->Action.Type:X8}. Weight type: {filter->Weight.Type}. Empty context: {filter->Context.Raw == 0}."));
             }
 
             return true;
@@ -352,7 +359,7 @@ public sealed unsafe class WfpRestrictionStore
             condition->Value.Pointer != 0 && MatchesBlob(*(Blob*)condition->Value.Pointer, appId);
     }
 
-    private static bool MatchesProvider(Guid* key) => key is not null && *key == ProviderKey;
+    private bool MatchesProvider(Guid* key) => key is not null && *key == ProviderKey;
 
     private static bool MatchesFlags(uint flags, uint allowedRuntimeFlags) =>
         (flags & ~allowedRuntimeFlags) == Persistent;
@@ -361,7 +368,7 @@ public sealed unsafe class WfpRestrictionStore
         blob.Data is not null && blob.Size == expected.Length &&
         new ReadOnlySpan<byte>(blob.Data, expected.Length).SequenceEqual(expected);
 
-    private static void AddProvider(nint engine)
+    private void AddProvider(nint engine)
     {
         fixed (char* name = DisplayName)
         fixed (byte* marker = OwnershipMarker)
@@ -377,7 +384,7 @@ public sealed unsafe class WfpRestrictionStore
         }
     }
 
-    private static void AddSublayer(nint engine)
+    private void AddSublayer(nint engine)
     {
         Guid providerKey = ProviderKey;
         fixed (char* name = DisplayName)
@@ -390,13 +397,13 @@ public sealed unsafe class WfpRestrictionStore
                 Flags = Persistent,
                 ProviderKey = &providerKey,
                 Data = new Blob { Size = (uint)OwnershipMarker.Length, Data = marker },
-                Weight = SublayerWeight,
+                Weight = _hostPolicy ? HostPolicySublayerWeight : SublayerWeight,
             };
             Check(FwpmSubLayerAdd0(engine, sublayer, 0), nameof(FwpmSubLayerAdd0));
         }
     }
 
-    private static void AddFilter(nint engine, Guid key, Guid layer, byte[] appId, uint flags = Persistent)
+    private void AddFilter(nint engine, Guid key, Guid layer, byte[] appId, uint flags = Persistent)
     {
         Guid providerKey = ProviderKey;
         fixed (char* name = DisplayName)

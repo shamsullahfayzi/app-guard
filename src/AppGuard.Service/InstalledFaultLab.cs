@@ -190,6 +190,35 @@ internal static partial class InstalledFaultLab
         GC.KeepAlive(main);
     }
 
+    internal static async Task SetHostPolicyServiceStateAsync(bool running)
+    {
+        nint manager = OpenSCManager(null, null, 1);
+        if (manager == 0) throw new Win32Exception(Marshal.GetLastPInvokeError());
+        try
+        {
+            nint service = OpenService(manager, AppGuard.Contracts.HostCountryPolicy.ServiceName, 0x0034);
+            if (service == 0) throw new Win32Exception(Marshal.GetLastPInvokeError());
+            try
+            {
+                if (!QueryServiceStatus(service, out var status)) throw new InvalidOperationException("AppGuard service state is unavailable.");
+                uint expected = running ? 4u : 1u;
+                if (status.State == expected) return;
+                if (running)
+                {
+                    if (status.State != 2 && !StartService(service, 0, 0))
+                        throw new Win32Exception(Marshal.GetLastPInvokeError());
+                }
+                else if (status.State != 3 && !ControlService(service, 1, out _))
+                {
+                    throw new Win32Exception(Marshal.GetLastPInvokeError());
+                }
+                await WaitForServiceAsync(service, expected, CancellationToken.None).ConfigureAwait(false);
+            }
+            finally { _ = CloseServiceHandle(service); }
+        }
+        finally { _ = CloseServiceHandle(manager); }
+    }
+
     private static void Serve(string name, Func<CancellationToken, Task> run, Action<Exception>? log)
     {
         using var stop = new CancellationTokenSource();
@@ -395,7 +424,7 @@ internal static partial class InstalledFaultLab
                     int error = Marshal.GetLastPInvokeError();
                     if (error != 1056) throw new Win32Exception(error);
                 }
-                await WaitForBfeAsync(bfe, 4, CancellationToken.None).ConfigureAwait(false);
+                await WaitForServiceAsync(bfe, 4, CancellationToken.None).ConfigureAwait(false);
             }
             finally { _ = CloseServiceHandle(bfe); }
         }
@@ -502,7 +531,7 @@ internal static partial class InstalledFaultLab
         bool restored = false;
         try
         {
-            await WaitForBfeAsync(bfe, 1, token).ConfigureAwait(false);
+            await WaitForServiceAsync(bfe, 1, token).ConfigureAwait(false);
             Record(stage, "System SCM verified BFE Stopped.");
             string before = BfeState();
             string enrolledResult = await ProbeFixtureAsync(enrolled, token).ConfigureAwait(false);
@@ -528,11 +557,11 @@ internal static partial class InstalledFaultLab
         {
             if (QueryServiceStatus(bfe, out var status) && status.State is not 4 and not 2)
             {
-                await WaitForBfeAsync(bfe, 1, CancellationToken.None).ConfigureAwait(false);
+                await WaitForServiceAsync(bfe, 1, CancellationToken.None).ConfigureAwait(false);
                 if (!StartService(bfe, 0, 0) && Marshal.GetLastPInvokeError() != 1056)
                     throw new Win32Exception(Marshal.GetLastPInvokeError());
             }
-            await WaitForBfeAsync(bfe, 4, CancellationToken.None).ConfigureAwait(false);
+            await WaitForServiceAsync(bfe, 4, CancellationToken.None).ConfigureAwait(false);
             Record(stage, "System SCM verified BFE Running after the stop.");
             return true;
         }
@@ -543,15 +572,15 @@ internal static partial class InstalledFaultLab
         }
     }
 
-    private static async Task WaitForBfeAsync(nint handle, uint expected, CancellationToken token)
+    private static async Task WaitForServiceAsync(nint handle, uint expected, CancellationToken token)
     {
         for (int i = 0; i < 100; i++)
         {
-            if (!QueryServiceStatus(handle, out var status)) throw new InvalidOperationException("BFE state is unknown.");
+            if (!QueryServiceStatus(handle, out var status)) throw new InvalidOperationException("Windows service state is unknown.");
             if (status.State == expected) return;
             await Task.Delay(250, token).ConfigureAwait(false);
         }
-        throw new TimeoutException("BFE did not reach the requested state.");
+        throw new TimeoutException("The Windows service did not reach the requested state.");
     }
 
     private static async Task<string> ProbeFixtureAsync(string image, CancellationToken token)

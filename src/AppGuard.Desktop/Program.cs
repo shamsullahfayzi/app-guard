@@ -26,6 +26,8 @@ internal static class Program
         string hostBlocker = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "AppGuard Host Blocker");
         if (args.Length == 0 && Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory).Equals(hostBlocker, StringComparison.OrdinalIgnoreCase))
         {
+            string countryWorker = Path.Combine(hostBlocker, "Worker", "AppGuard.Service.exe");
+            if (File.Exists(countryWorker)) return app.Run(new HostCountryWindow(countryWorker));
             return app.Run(new HostBlockWindow(Path.Combine(hostBlocker, "block-host-apps.ps1")));
         }
         if (args is [var check, var previewLog] && check is "--check-installed-preview" or "--check-installed-preview-unavailable")

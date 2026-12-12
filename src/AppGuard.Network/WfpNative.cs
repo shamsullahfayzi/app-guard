@@ -17,11 +17,21 @@ internal static unsafe partial class WfpNative
     internal const uint MatchEqual = 0;
     internal const uint ByteBlobType = 12;
     internal const uint Block = 0x1001;
+    internal const uint Permit = 0x1002;
+    internal const uint UInt64Type = 4;
     private const uint RpcAuthnWinnt = 10;
+    private const uint DynamicSession = 1;
 
     internal static nint OpenEngine()
     {
         Check(FwpmEngineOpen0(0, RpcAuthnWinnt, 0, 0, out nint engine), nameof(FwpmEngineOpen0));
+        return engine;
+    }
+
+    internal static nint OpenDynamicEngine()
+    {
+        var session = new Session { Key = Guid.NewGuid(), Flags = DynamicSession };
+        Check(FwpmEngineOpen0(0, RpcAuthnWinnt, 0, (nint)(&session), out nint engine), nameof(FwpmEngineOpen0));
         return engine;
     }
 
@@ -41,6 +51,7 @@ internal static unsafe partial class WfpNative
         }
 
         VerifyOffset<Blob>(16, nameof(Blob.Data), 8);
+        VerifyOffset<Session>(72, nameof(Session.UserName), 56);
         VerifyOffset<Value>(16, nameof(Value.Pointer), 8);
         VerifyOffset<Provider>(64, nameof(Provider.ServiceName), 56);
         VerifyOffset<Sublayer>(72, nameof(Sublayer.Weight), 64);
@@ -64,6 +75,19 @@ internal static unsafe partial class WfpNative
     {
         internal char* Name;
         internal char* Description;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Session
+    {
+        internal Guid Key;
+        internal DisplayData Display;
+        internal uint Flags;
+        internal uint TransactionTimeoutMilliseconds;
+        internal uint ProcessId;
+        internal nint Sid;
+        internal nint UserName;
+        internal int KernelMode;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -184,6 +208,9 @@ internal static unsafe partial class WfpNative
 
     [LibraryImport(Library)]
     internal static partial uint FwpmFilterDeleteByKey0(nint engine, in Guid key);
+
+    [LibraryImport("iphlpapi.dll")]
+    internal static partial uint ConvertInterfaceGuidToLuid(in Guid interfaceGuid, out ulong interfaceLuid);
 
     internal static void Free(void* buffer)
     {

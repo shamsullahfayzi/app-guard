@@ -8,6 +8,7 @@
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="../AppGuard.Contracts/AppGuard.Contracts.csproj" />
+        <ProjectReference Include="../AppGuard.Network/AppGuard.Network.csproj" />
         <Resource Include="Assets/AppGuard.ico" />
     </ItemGroup>
 </Project>

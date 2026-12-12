@@ -10,10 +10,10 @@ internal static partial class InstalledPreviewStatus
 {
     internal static async Task<PolicyReply> ReadAsync(CancellationToken token)
     {
-        int processId = ReadServiceProcessId();
+        int processId = ReadServiceProcessId(LabPreviewInstallation.ServiceName);
         using var process = OpenProcess(processId);
         var reply = await new AuthenticatedStatusClient(process, LabPreviewInstallation.StatusPipe).ReadAsync(token);
-        if (ReadServiceProcessId() != processId) throw new IOException("The preview service restarted during the status request.");
+        if (ReadServiceProcessId(LabPreviewInstallation.ServiceName) != processId) throw new IOException("The preview service restarted during the status request.");
         return reply;
     }
 
@@ -23,13 +23,13 @@ internal static partial class InstalledPreviewStatus
         catch (ArgumentException error) { throw new IOException("The installed preview service exited.", error); }
     }
 
-    private static unsafe int ReadServiceProcessId()
+    internal static unsafe int ReadServiceProcessId(string name)
     {
         nint manager = OpenSCManager(null, null, 1);
         if (manager == 0) throw new Win32Exception(Marshal.GetLastPInvokeError());
         try
         {
-            nint service = OpenService(manager, LabPreviewInstallation.ServiceName, 4);
+            nint service = OpenService(manager, name, 4);
             if (service == 0) throw new Win32Exception(Marshal.GetLastPInvokeError());
             try
             {

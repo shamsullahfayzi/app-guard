@@ -37,6 +37,13 @@ public enum EvidenceStatus
     Conflicting
 }
 
+public enum OutboundRoute
+{
+    Unknown,
+    Direct,
+    VpnTunnel
+}
+
 public sealed record ProtectionPolicy(
     Guid ApplicationId,
     string ExecutableIdentity,
@@ -44,13 +51,23 @@ public sealed record ProtectionPolicy(
     ImmutableArray<string> AllowedNetworks,
     ImmutableArray<string> DeniedNetworks,
     TimeSpan EvidenceLifetime,
-    ShutdownMode Shutdown);
+    ShutdownMode Shutdown)
+{
+    public string? BlockedDirectCountryCode { get; init; }
+    public ImmutableArray<Guid> TrustedVpnAdapterIds { get; init; } = [];
+}
 
 public sealed record NetworkObservation(
     long Generation,
     DateTimeOffset ObservedAt,
     string? NetworkId,
-    EvidenceStatus Status);
+    EvidenceStatus Status)
+{
+    // Verified evidence must describe the protected application's effective outbound path.
+    public OutboundRoute Route { get; init; }
+    public string? EgressCountryCode { get; init; }
+    public Guid? VpnAdapterId { get; init; }
+}
 
 public sealed record AdministrativeAuthorization(
     Guid ApplicationId,
@@ -78,7 +95,10 @@ public enum DecisionReason
     DeniedNetwork,
     NetworkNotAllowed,
     MissingOrInvalidAuthorization,
-    ConditionsSatisfied
+    ConditionsSatisfied,
+    UnverifiedEgress,
+    DeniedCountry,
+    VpnAdapterNotApproved
 }
 
 public readonly record struct PolicyDecision(ProtectionState State, DecisionReason Reason)
