@@ -3,9 +3,11 @@
         <TargetFramework>net10.0-windows</TargetFramework>
         <OutputType>WinExe</OutputType>
         <UseWPF>true</UseWPF>
+        <ApplicationIcon>Assets\AppGuard.ico</ApplicationIcon>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="../AppGuard.Contracts/AppGuard.Contracts.csproj" />
+        <Resource Include="Assets/AppGuard.ico" />
     </ItemGroup>
 </Project>

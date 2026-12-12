@@ -1,7 +1,7 @@
 <Window x:Class="AppGuard.Desktop.StatusWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="AppGuard" ThemeMode="System" Width="520" Height="324"
+        Title="AppGuard" Icon="Assets/AppGuard.ico" ThemeMode="System" Width="520" Height="324"
         MinWidth="310" MinHeight="240" WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBackground}" Foreground="{DynamicResource WindowForeground}">
     <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

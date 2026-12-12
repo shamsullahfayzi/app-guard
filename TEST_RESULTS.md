@@ -844,3 +844,7 @@ The latest archived resumed audit verified package and checkpoint identity befor
 | ZIP manifest and MSI SHA-256 comparison | Verified the ZIP includes the MSI, portable executable and dependencies, firewall helper and quick-start instructions. The MSI bytes in the ZIP matched the validated file. |
 
 The package is unsigned. The archive and MSI checks did not exercise installation, removal, or live packet denial. Phase 14 verification is deferred at the owner's request and production release remains blocked.
+
+### Host Blocker Preview 0.14.1 icon refresh
+
+The Release build passed all 26 tests with zero warnings and errors. Read back the Windows executable icon at 32×32 and constructed both WPF windows in a smoke test to verify that they load their embedded icon. WiX ICE validation exited 0, and the MSI tables associate the icon with the Start menu shortcut. The ZIP manifest and embedded MSI digest matched the refreshed package. Installation and live packet denial remain unverified.
