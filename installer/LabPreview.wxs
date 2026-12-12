@@ -1,0 +1,31 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <Package Name="AppGuard Lab Preview" Manufacturer="AppGuard" Version="$(PreviewVersion)"
+           UpgradeCode="D3D59417-7186-4B98-952C-02C3E6DE605B" Scope="perMachine">
+    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer AppGuard Lab Preview is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Property Id="LABPREVIEW" Secure="yes" />
+    <Launch Condition="Installed OR LABPREVIEW = 1" Message="Use the documented lab-preview installation command on an isolated test machine." />
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="PreviewFolder" Name="AppGuard Lab Preview">
+        <Directory Id="PreviewServiceFolder" Name="Service">
+          <Component Id="PreviewService" Guid="A827C665-DD7F-4A81-B5F1-95A76E18672D">
+            <File Id="PreviewServiceExecutable" Source="$(ServiceSource)\AppGuard.Service.exe" KeyPath="yes" />
+            <ServiceInstall Name="AppGuardLabPreview" DisplayName="AppGuard Lab Preview"
+                            Description="Read-only AppGuard lab preview status" Type="ownProcess" Start="auto"
+                            ErrorControl="normal" Arguments="--installed-preview-service" />
+            <ServiceControl Name="AppGuardLabPreview" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
+          </Component>
+        </Directory>
+        <Directory Id="PreviewDesktopFolder" Name="Desktop" />
+      </Directory>
+    </StandardDirectory>
+    <Files Directory="PreviewServiceFolder" Include="$(ServiceSource)\*.dll" />
+    <Files Directory="PreviewServiceFolder" Include="$(ServiceSource)\*.json" />
+    <Files Directory="PreviewDesktopFolder" Include="$(DesktopSource)\*.exe" />
+    <Files Directory="PreviewDesktopFolder" Include="$(DesktopSource)\*.dll" />
+    <Files Directory="PreviewDesktopFolder" Include="$(DesktopSource)\*.json" />
+    <?if $(RollbackProbe) = yes ?>
+    <util:FailWhenDeferred />
+    <?endif?>
+  </Package>
+</Wix>

@@ -1,0 +1,23 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="AppGuard Host Blocker Preview" Manufacturer="AppGuard" Version="0.14.0"
+           UpgradeCode="C4B4C3F5-69A3-46D9-B8D4-2586D5AE43D7" Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer AppGuard Host Blocker Preview is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="HostBlockerFolder" Name="AppGuard Host Blocker">
+        <Component Id="HostBlockerExecutable">
+          <File Id="HostBlockerApp" Source="$(DesktopSource)\AppGuard.Desktop.exe" KeyPath="yes">
+            <Shortcut Id="HostBlockerShortcut" Directory="ProgramMenuFolder" Name="AppGuard Host Blocker Preview"
+                      Advertise="yes" WorkingDirectory="HostBlockerFolder" />
+          </File>
+        </Component>
+        <Component Id="FirewallHelper">
+          <File Id="HostBlockerScript" Source="$(FirewallSource)" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+    <Files Directory="HostBlockerFolder" Include="$(DesktopSource)\*.dll" />
+    <Files Directory="HostBlockerFolder" Include="$(DesktopSource)\*.json" />
+  </Package>
+</Wix>

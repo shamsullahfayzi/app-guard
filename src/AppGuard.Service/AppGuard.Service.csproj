@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <TargetFramework>net10.0-windows</TargetFramework>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../AppGuard.Core/AppGuard.Core.csproj" />
+        <ProjectReference Include="../AppGuard.Contracts/AppGuard.Contracts.csproj" />
+        <ProjectReference Include="../AppGuard.Network/AppGuard.Network.csproj" />
+        <ProjectReference Include="../AppGuard.Processes/AppGuard.Processes.csproj" />
+        <ProjectReference Include="../AppGuard.Infrastructure/AppGuard.Infrastructure.csproj" />
+    </ItemGroup>
+</Project>

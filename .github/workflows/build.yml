@@ -1,0 +1,23 @@
+name: Windows build
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Build and test
+        shell: pwsh
+        run: ./scripts/build.ps1
+      - name: Exercise the loopback fixtures
+        shell: pwsh
+        run: ./scripts/test-wfp-fixture.ps1

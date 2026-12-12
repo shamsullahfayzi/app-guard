@@ -1,0 +1,31 @@
+<Window x:Class="AppGuard.Desktop.HostBlockWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Outbound app blocks" Width="640" Height="390" MinWidth="460" MinHeight="330"
+        WindowStartupLocation="CenterScreen" ThemeMode="System"
+        Background="{DynamicResource WindowBackground}" Foreground="{DynamicResource WindowForeground}">
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock Text="Block apps before launch" FontSize="25" FontWeight="SemiBold"
+                   AutomationProperties.HeadingLevel="Level1" />
+        <TextBlock Grid.Row="1" Margin="0,8,0,14" TextWrapping="Wrap"
+                   Text="Keep the apps closed. Add the executables that make network connections." />
+        <ListBox x:Name="Programs" Grid.Row="2" SelectionMode="Extended"
+                 AutomationProperties.Name="Selected executables" SelectionChanged="OnSelectionChanged" />
+        <StackPanel Grid.Row="3" Margin="0,14,0,0" Orientation="Horizontal">
+            <Button x:Name="Browse" Content="_Add executables…" Padding="12,6" Click="OnBrowse" />
+            <Button x:Name="Remove" Content="_Remove selected" Padding="12,6" Margin="8,0,0,0"
+                    IsEnabled="False" Click="OnRemove" />
+            <Button x:Name="Apply" Content="_Block outbound" Padding="12,6" Margin="8,0,0,0"
+                    IsEnabled="False" Click="OnApply" />
+        </StackPanel>
+        <TextBlock x:Name="Status" Grid.Row="4" Margin="0,12,0,0" TextWrapping="Wrap"
+                   AutomationProperties.LiveSetting="Polite" Text="Windows asks for Administrator approval when you apply blocks." />
+    </Grid>
+</Window>

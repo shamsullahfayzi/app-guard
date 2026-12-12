@@ -1,0 +1,16 @@
+<Solution>
+    <Folder Name="/src/">
+        <Project Path="src/AppGuard.Core/AppGuard.Core.csproj" />
+        <Project Path="src/AppGuard.Contracts/AppGuard.Contracts.csproj" />
+        <Project Path="src/AppGuard.Network/AppGuard.Network.csproj" />
+        <Project Path="src/AppGuard.Processes/AppGuard.Processes.csproj" />
+        <Project Path="src/AppGuard.Infrastructure/AppGuard.Infrastructure.csproj" />
+        <Project Path="src/AppGuard.Service/AppGuard.Service.csproj" />
+        <Project Path="src/AppGuard.Desktop/AppGuard.Desktop.csproj" />
+    </Folder>
+    <Folder Name="/tests/">
+        <Project Path="tests/AppGuard.PeerCapture/AppGuard.PeerCapture.csproj" />
+        <Project Path="tests/AppGuard.UnitTests/AppGuard.UnitTests.csproj" />
+        <Project Path="tests/AppGuard.WfpLab/AppGuard.WfpLab.csproj" />
+    </Folder>
+</Solution>

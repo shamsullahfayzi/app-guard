@@ -1,0 +1,5 @@
+# Known limitations
+
+The policy decision is separate from WFP and never opens a network path. The WFP lab adapter uses executable path identity and checks configuration readback. Live arbitration, application identity, BFE restart, system boot, established-flow transitions and capture evidence remain unverified. In particular, Microsoft documents a disabled runtime state for persistent filters associated with providers lacking a service name at BFE start. The lab uses such a provider, rejects that state when reading protection, and allows removal of matching owned disabled objects. The production service and restart behavior remain gated. [FWPM_FILTER0](https://learn.microsoft.com/en-us/windows/win32/api/fwpmtypes/ns-fwpmtypes-fwpm_filter0)
+
+Dedicated paths and package identities require validation on real installations. Shared host executables, browser profiles using a common binary, and traffic handed to a broker require separate attribution. The lab remover targets exact owned rule keys and leaves shared provider and sublayer metadata. Revert the lab VM checkpoint after testing.

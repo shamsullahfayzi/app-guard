@@ -1,0 +1,36 @@
+<Window x:Class="AppGuard.Desktop.StatusWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AppGuard" ThemeMode="System" Width="520" Height="324"
+        MinWidth="310" MinHeight="240" WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource WindowBackground}" Foreground="{DynamicResource WindowForeground}">
+    <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel x:Name="LayoutRoot" Margin="28" KeyboardNavigation.TabNavigation="Cycle"
+                    Background="{DynamicResource WindowBackground}">
+            <TextBlock x:Name="TitleText" Text="Protection status" FontSize="26" FontWeight="SemiBold"
+                       AutomationProperties.HeadingLevel="Level1" TextWrapping="Wrap"
+                       Foreground="{DynamicResource WindowForeground}" />
+            <TextBlock x:Name="StatusText" Margin="0,18,0,0" Text="Service unavailable. Protection unverified."
+                       AutomationProperties.AutomationId="ServiceStatus" AutomationProperties.LiveSetting="Polite"
+                       TextWrapping="Wrap" FontSize="16" Foreground="{DynamicResource WindowForeground}" />
+            <TextBlock x:Name="PolicyText" Margin="0,8,0,0" TextWrapping="Wrap"
+                       Foreground="{DynamicResource WindowForeground}" />
+            <Button x:Name="RefreshButton" Margin="0,22,0,0" Padding="14,6" HorizontalAlignment="Left"
+                    MinHeight="36" Content="_Refresh status" Click="OnRefresh"
+                    AutomationProperties.AutomationId="RefreshStatus" AutomationProperties.Name="Refresh status">
+                <Button.FocusVisualStyle>
+                    <Style>
+                        <Setter Property="Control.Template">
+                            <Setter.Value>
+                                <ControlTemplate>
+                                    <Border Margin="-3" BorderThickness="2" CornerRadius="4"
+                                            BorderBrush="{DynamicResource WindowForeground}" />
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Button.FocusVisualStyle>
+            </Button>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

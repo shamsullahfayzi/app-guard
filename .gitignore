@@ -1,0 +1,8 @@
+**/bin/
+**/obj/
+.tools/
+.wix/
+TestResults/
+artifacts/
+.vs/
+*.user
